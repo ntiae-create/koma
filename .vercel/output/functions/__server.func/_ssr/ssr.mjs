@@ -104,7 +104,7 @@ var HEADERS = { TSS_SHELL: "X-TSS_SHELL" };
 * the dev styles URL for route-scoped CSS collection.
 */
 async function getStartManifest(matchedRoutes) {
-	const { tsrStartManifest } = await import("../_tanstack-start-manifest_v-r44bZ--T.mjs");
+	const { tsrStartManifest } = await import("../_tanstack-start-manifest_v-BsKx-v-z.mjs");
 	const startManifest = tsrStartManifest();
 	let routes = startManifest.routes;
 	routes[rootRouteId];
@@ -126,11 +126,15 @@ async function getStartManifest(matchedRoutes) {
 var manifest = {
 	"8ddc5162ee4b478a4088afc98eb9da951a3b028c800277d760c61a5b57821e94": {
 		functionName: "rewritePanel_createServerFn_handler",
-		importer: () => import("./generate-BG1j_XiT.mjs")
+		importer: () => import("./generate-CrG7_Rmf.mjs")
+	},
+	"d1347983dd6fb35e9a7a55087be5419882441c49fe8f86e8bc371ac2f4bd5833": {
+		functionName: "getImageUrl_createServerFn_handler",
+		importer: () => import("./images-C64Tp0UV.mjs")
 	},
 	"e47a5bfa3fafacec5b779b330efeeb9d83b91ea2cfde9cd1cbb39fa130e9e626": {
 		functionName: "generateStory_createServerFn_handler",
-		importer: () => import("./generate-BG1j_XiT.mjs")
+		importer: () => import("./generate-CrG7_Rmf.mjs")
 	}
 };
 async function getServerFnById(id, access) {
@@ -1535,7 +1539,7 @@ var getBaseManifest = getProdBaseManifest;
 var createEarlyHintsForRequest = createEarlyHintsCollector;
 async function loadEntries() {
 	const [routerEntry, startEntry, pluginAdapters] = await Promise.all([
-		import("./router-BkaLy3KL.mjs").then((n) => n.t),
+		import("./router-CiI6gfUM.mjs").then((n) => n.t),
 		import("./start-5Z2QO8AU.mjs"),
 		import("./empty-plugin-adapters-D9UWiqvJ.mjs")
 	]);

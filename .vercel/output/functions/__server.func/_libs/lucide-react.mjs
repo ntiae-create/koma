@@ -160,6 +160,16 @@ var Library = createLucideIcon("library", [
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var LoaderCircle = createLucideIcon("loader-circle", [["path", {
+	d: "M21 12a9 9 0 1 1-6.219-8.56",
+	key: "13zald"
+}]]);
+/**
+* @license lucide-react v0.510.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var Moon = createLucideIcon("moon", [["path", {
 	d: "M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z",
 	key: "a7tn18"
@@ -315,4 +325,4 @@ var X = createLucideIcon("x", [["path", {
 	key: "d8bk6v"
 }]]);
 //#endregion
-export { RefreshCw as a, Library as c, Sun as i, Images as l, TriangleAlert as n, PenLine as o, Trash2 as r, Moon as s, X as t, FileDown as u };
+export { RefreshCw as a, LoaderCircle as c, FileDown as d, Sun as i, Library as l, TriangleAlert as n, PenLine as o, Trash2 as r, Moon as s, X as t, Images as u };
