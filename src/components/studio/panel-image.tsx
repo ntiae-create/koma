@@ -17,6 +17,9 @@ const MAX_AUTO_RETRIES = 3;
 // antes, só devolvia outro 402. Com `loading="lazy"` as páginas abaixo da
 // dobra nem disparam juntas, então as imagens vão entrando aos poucos.
 const RETRY_DELAYS = [10_000, 30_000, 45_000];
+// Se a imagem travar sem responder (nem carrega, nem falha), o navegador
+// ficaria esperando para sempre e a retentativa nunca disparava.
+const LOAD_TIMEOUT_MS = 60_000;
 
 export function PanelImage({ src, alt, className, delayMs = 0, caption }: Props) {
   const [url, setUrl] = useState<string | null>(null);
@@ -36,6 +39,16 @@ export function PanelImage({ src, alt, className, delayMs = 0, caption }: Props)
     }, delayMs);
     return () => window.clearTimeout(t);
   }, [src, delayMs]);
+
+  useEffect(() => {
+    if (status !== "loading" || !url) return;
+    const t = window.setTimeout(() => {
+      handleError();
+    }, LOAD_TIMEOUT_MS);
+    return () => window.clearTimeout(t);
+    // handleError é recriada a cada render; o que vale é a tentativa atual (url).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [url, status]);
 
   function retry() {
     const seed = Math.floor(Math.random() * 1_000_000_000);
