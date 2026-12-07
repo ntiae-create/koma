@@ -22,14 +22,14 @@ export function loadHistory(): Comic[] {
 
 export function saveHistory(items: Comic[]) {
   if (!canUseStorage()) return;
-  try {
-    localStorage.setItem(HISTORY_KEY, JSON.stringify(items.slice(0, MAX_ITEMS)));
-  } catch {
-    // Quota excedida: descarta os mais antigos.
+  // Cada quadrinho com imagem em base64 pesa ~700 KB; 24 itens estouram a cota
+  // do localStorage e o salvamento falhava em silêncio. Vai aparando até caber.
+  for (const n of [MAX_ITEMS, 8, 4, 2, 1]) {
     try {
-      localStorage.setItem(HISTORY_KEY, JSON.stringify(items.slice(0, 8)));
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(items.slice(0, n)));
+      return;
     } catch {
-      /* ignore */
+      /* tenta com menos itens */
     }
   }
 }

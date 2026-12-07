@@ -3,7 +3,53 @@ import { IMAGE_SAFETY, STYLE_META } from "./styles";
 import type { Comic, Panel, StoryDraft, SubStyle } from "./types";
 
 const POLLINATIONS = "https://image.pollinations.ai/prompt";
-const MAX_PROXY_ATTEMPTS = 2;
+const MAX_PROXY_ATTEMPTS = 3;
+/** Pausa entre uma imagem e a próxima — rajadas em paralelo tomam 402 do Pollinations. */
+const PANEL_GAP_MS = 1200;
+/** O servidor não espera mais que isso por tentativa: a paciência longa fica com o navegador. */
+const MAX_SERVER_RETRY_WAIT_MS = 10_000;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Quanto esperar antes de tentar a imagem de novo (sem teto — quem decide se
+ * vale esperar é quem chama). O Pollinations gratuito responde 402 com
+ * "Retry after Ns" ("1 imagem a cada 45 segundos por IP") — esperar 300 ms,
+ * como antes, só garantia outro 402.
+ */
+async function retryDelayMs(response: Response | null, attempt: number): Promise<number> {
+  let seconds = 0;
+  if (response) {
+    const header = Number(response.headers.get("retry-after"));
+    if (Number.isFinite(header) && header > 0) seconds = header;
+    if (!seconds) {
+      try {
+        const text = await response.clone().text();
+        const m = text.match(/retry after (\d+)s/i);
+        if (m) seconds = Number(m[1]);
+      } catch {
+        /* corpo ilegível: usa o padrão abaixo */
+      }
+    }
+  }
+  if (!seconds) seconds = 5 * attempt;
+  return seconds * 1000;
+}
+
+/**
+ * URL só para o fetch no servidor: com `POLLINATIONS_API_KEY` configurada
+ * (variável de ambiente no deploy, nunca no código), o Pollinations deixa de
+ * contar no limite gratuito. A chave nunca vai para a URL direta que o
+ * navegador recebe — `buildImageUrl` continua sem ela.
+ */
+function buildServerImageUrl(prompt: string, seed: number): string {
+  const url = buildImageUrl(prompt, seed);
+  const token = process.env.POLLINATIONS_API_KEY?.trim();
+  if (!token) return url;
+  return `${url}&token=${encodeURIComponent(token)}`;
+}
 
 function randomSeed() {
   return Math.floor(Math.random() * 1_000_000_000);
@@ -64,7 +110,7 @@ export function withNewSeed(url: string, seed: number): string {
  * Motivo: evitar 402, timeouts e bloqueios regionais que o browser Pollinations pode sofrer.
  */
 async function fetchPollinationsImage(prompt: string, seed: number, attempt: number): Promise<string> {
-  const url = buildImageUrl(prompt, seed);
+  const url = buildServerImageUrl(prompt, seed);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 25_000);
 
@@ -77,9 +123,17 @@ async function fetchPollinationsImage(prompt: string, seed: number, attempt: num
 
     if (!response.ok || response.status === 402 || response.status === 429 || response.status >= 500) {
       if (attempt < MAX_PROXY_ATTEMPTS) {
-        return fetchPollinationsImage(prompt, randomSeed(), attempt + 1);
+        const waitMs = await retryDelayMs(response, attempt);
+        if (waitMs <= MAX_SERVER_RETRY_WAIT_MS) {
+          // A espera pedida é curta: vale tentar de novo no servidor.
+          await sleep(waitMs);
+          return fetchPollinationsImage(prompt, randomSeed(), attempt + 1);
+        }
+        // A espera pedida é longa (20–45 s): esperar tanto no servidor
+        // travaria a geração do capítulo. Devolve a URL direta e o navegador
+        // tenta de novo com calma (PanelImage, com delays de 10/30/45 s).
       }
-      throw new Error(`Pollinations rejected the image request (${response.status})`);
+      return buildImageUrl(prompt, seed);
     }
 
     const contentType = response.headers.get("content-type") ?? "image/png";
@@ -98,6 +152,7 @@ async function fetchPollinationsImage(prompt: string, seed: number, attempt: num
     return url;
   } catch (error) {
     if (attempt < MAX_PROXY_ATTEMPTS) {
+      await sleep(Math.min(5000 * attempt, MAX_SERVER_RETRY_WAIT_MS));
       return fetchPollinationsImage(prompt, randomSeed(), attempt + 1);
     }
     // Último recurso: retorna a URL direta para não trancar o painel.
@@ -141,20 +196,27 @@ export async function buildComic(
     draft.coverVisual ||
     `cinematic manga cover, the main characters of the story, dramatic sky, ${STYLE_META[input.style].image}`;
 
-  const panels: Panel[] = await Promise.all(
-    draft.panels.slice(0, input.panelCount).map(async (p, i) => {
-      const seed = randomSeed();
-      return {
-        id: uid("p"),
-        number: i + 1,
-        visual: p.visual,
-        narration: p.narration || "",
-        dialogues: (p.dialogues || []).slice(0, 3),
-        seed,
-        imageUrl: await resolveImageUrl(composeImagePrompt(p.visual, input.style, characters), seed),
-      };
-    }),
-  );
+  const panels: Panel[] = [];
+  const drafts = draft.panels.slice(0, input.panelCount);
+  // Uma imagem por vez, com pausa entre elas: o Pollinations gratuito devolve
+  // 402 quando recebe as 7 páginas + capa todas em paralelo (Promise.all).
+  for (let i = 0; i < drafts.length; i++) {
+    const p = drafts[i]!;
+    if (i > 0) await sleep(PANEL_GAP_MS);
+    const seed = randomSeed();
+    panels.push({
+      id: uid("p"),
+      number: i + 1,
+      visual: p.visual,
+      narration: p.narration || "",
+      dialogues: (p.dialogues || []).slice(0, 3),
+      seed,
+      imageUrl: await resolveImageUrl(composeImagePrompt(p.visual, input.style, characters), seed),
+    });
+  }
+
+  await sleep(PANEL_GAP_MS);
+  const coverUrl = await resolveImageUrl(composeImagePrompt(coverVisual, input.style, characters), coverSeed);
 
   return {
     id: uid("koma"),
@@ -168,7 +230,7 @@ export async function buildComic(
     characters,
     coverVisual,
     coverSeed,
-    coverUrl: await resolveImageUrl(composeImagePrompt(coverVisual, input.style, characters), coverSeed),
+    coverUrl,
     panels,
     source,
   };

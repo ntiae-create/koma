@@ -12,8 +12,11 @@ type Props = {
 };
 
 const MAX_AUTO_RETRIES = 3;
-// Delays entre tentativas automáticas: 300ms, 800ms, 1500ms
-const RETRY_DELAYS = [300, 800, 1500];
+// Delays entre tentativas automáticas: o Pollinations gratuito só libera
+// 1 imagem a cada ~45 segundos por IP — tentar de novo em 300 ms, como
+// antes, só devolvia outro 402. Com `loading="lazy"` as páginas abaixo da
+// dobra nem disparam juntas, então as imagens vão entrando aos poucos.
+const RETRY_DELAYS = [10_000, 30_000, 45_000];
 
 export function PanelImage({ src, alt, className, delayMs = 0, caption }: Props) {
   const [url, setUrl] = useState<string | null>(null);
@@ -117,6 +120,7 @@ export function PanelImage({ src, alt, className, delayMs = 0, caption }: Props)
         <img
           src={url}
           alt={alt}
+          loading="lazy"
           className={cn(
             "relative z-10 h-full w-full object-cover transition-opacity duration-500",
             status === "ready" ? "opacity-100" : "opacity-0",

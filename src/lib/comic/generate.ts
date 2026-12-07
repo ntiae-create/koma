@@ -11,6 +11,49 @@ function isSubStyle(v: string): v is SubStyle {
   return (SUB_STYLES as readonly string[]).includes(v);
 }
 
+function hashString(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return Math.abs(h);
+}
+
+const SHOTS = [
+  "wide establishing shot",
+  "medium shot",
+  "close-up",
+  "two-shot",
+  "low-angle shot",
+  "over-the-shoulder shot",
+];
+const SHOT_DETAILS = [
+  "golden hour light",
+  "soft rain",
+  "wind in hair",
+  "lantern light",
+  "dramatic clouds",
+  "morning mist",
+];
+
+/**
+ * Sem chave de IA, "reescrever painel" devolvia o visual idêntico — o botão
+ * parecia não fazer nada. Agora muda o enquadramento e um detalhe de luz.
+ */
+function varyVisual(visual: string): string {
+  const seed = hashString(visual) + Date.now();
+  const shot = SHOTS[seed % SHOTS.length]!;
+  const detail = SHOT_DETAILS[Math.floor(seed / SHOTS.length) % SHOT_DETAILS.length]!;
+  const cleaned = visual
+    .replace(
+      /^(wide establishing shot|medium shot|close-up|two-shot|low-angle shot|over-the-shoulder shot)[, ]*/i,
+      "",
+    )
+    .trim();
+  return `${shot}, ${cleaned}, ${detail}`;
+}
+
 function normalizeInput(raw: unknown): GenerateInput {
   const data = (raw ?? {}) as Record<string, unknown>;
   const prompt = String(data.prompt ?? "").trim();
@@ -189,7 +232,7 @@ export const rewritePanel = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<{ visual: string; narration: string; dialogues: StoryDraft["panels"][number]["dialogues"] }> => {
     const apiKey = process.env.XAI_API_KEY;
     const fallback = {
-      visual: data.visual,
+      visual: varyVisual(data.visual),
       narration: "",
       dialogues: [] as StoryDraft["panels"][number]["dialogues"],
     };
